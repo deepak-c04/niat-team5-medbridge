@@ -2,9 +2,11 @@ import {randomBytes,randomUUID,createHash,scryptSync,timingSafeEqual} from 'node
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {createNeonDatabase} from './vercel-db.js';
+import {createHostedExtractor} from './hosted-ai.js';
 import {simulateExtraction} from './ai.js';
 import {runOrchestrator} from './agent.js';
 import {ROLES,USERNAMES} from './auth.js';
+import {annotateExtraction} from './provenance.js';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
 const fixturePromise=readFile(new URL('../fixtures/synthetic-discharge-summary.txt',import.meta.url),'utf8').then(x=>x.trim());
@@ -22,12 +24,12 @@ function requireRole(actor,...allowed){if(!allowed.includes(actor))throw errorSt
 function recordFor(data,id){const record=data.records.find(x=>x.id===id);if(!record)throw errorStatus('Record not found.',404);return record;}
 function safeState(store,actor,aiConfigured){let records=store.data.records;if(actor==='caregiver')records=records.filter(r=>r.patientConsent&&r.caregiverConsent);if(['pharmacy','diagnostic-lab'].includes(actor))records=[];if(actor==='hospital-admin')records=records.map(r=>({id:r.id,label:r.label,doctorApproved:r.doctorApproved}));const ids=new Set(records.map(r=>r.id));const tasks=['pharmacy','diagnostic-lab'].includes(actor)?store.data.tasks.filter(t=>actor==='pharmacy'?t.type==='medication':t.type==='diagnostic'):actor==='caregiver'?store.data.tasks.filter(t=>ids.has(t.patientId)):store.data.tasks;const escalations=actor==='caregiver'?store.data.escalations.filter(e=>ids.has(e.patientId)):['pharmacy','diagnostic-lab'].includes(actor)?[]:store.data.escalations;const runs=['pharmacy','diagnostic-lab'].includes(actor)?[]:actor==='caregiver'?store.data.runs.filter(r=>ids.has(r.patientId)):store.data.runs;const audit=['pharmacy','diagnostic-lab'].includes(actor)?[]:actor==='caregiver'?store.data.audit.filter(a=>ids.has(a.details?.recordId||a.details?.patientId)):store.data.audit;return {actor,roles:ROLES,records,tasks,escalations,runs,audit,aiConfigured,aiProvider:aiConfigured?'vercel-nvidia-free':'unavailable',hosted:true,pdfSupported:false};}
 
-export function createHostedHandler({db=createNeonDatabase(),extract,fixture,env=process.env,now=()=>new Date()}={}){
+export function createHostedHandler({db=createNeonDatabase(),extract=createHostedExtractor(),fixture,env=process.env,now=()=>new Date()}={}){
   const getFixture=fixture?Promise.resolve(fixture.trim()):fixturePromise;
   return async function handler(request){try{
     const url=new URL(request.url),path=url.pathname.replace(/\/$/,'')||'/',method=request.method;
     if(!path.startsWith('/api/'))return json(404,{error:'Not found.'});
-    const aiAvailable=false;
+    const aiAvailable=Boolean(extract);
     if(method==='POST'&&path==='/api/login'){
       const b=await readBody(request),actor=roleForUsername(String(b.username||'')),hash=accountHashes(env)[b.username];if(!env.MEDBRIDGE_DEMO_PASSWORD_HASHES)throw errorStatus('Hosted demo login is not configured. Set MEDBRIDGE_DEMO_PASSWORD_HASHES using scrypt hashes.',503);if(!actor||!hash||!verifyHash(hash,b.password))throw errorStatus('Invalid demo username or password.',401);
       const token=randomBytes(32).toString('base64url');await db.createSession(tokenHash(token),actor,new Date(now().getTime()+8*60*60*1000).toISOString());const store=makeStore(db,await db.loadState());store.audit('demo.login',{role:actor});await store.save();return json(200,{actor},{'set-cookie':`mb_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800; Secure`});
@@ -36,8 +38,17 @@ export function createHostedHandler({db=createNeonDatabase(),extract,fixture,env
     const rawToken=cookieToken(request),session=rawToken?await db.getSession(tokenHash(rawToken)):null,actor=session?.actor;
     if(method==='GET'&&path==='/api/state'){if(!actor)throw errorStatus('Sign in to the synthetic demo.',401);const store=makeStore(db,await db.loadState());return json(200,safeState(store,actor,aiAvailable));}
     if(!actor)throw errorStatus('Sign in to the synthetic demo.',401);
-    if(method==='POST'&&path==='/api/extract'){requireRole(actor,'patient');throw errorStatus('Hosted live inference is disabled because the trial provider logs prompts and outputs. Use the clearly labeled synthetic demo simulation; no text was sent to an AI provider.',503);}
+    if(method==='POST'&&path==='/api/extract')requireRole(actor,'patient');
     const b=method==='POST'?await readBody(request):{};
+    if(method==='POST'&&path==='/api/extract'){
+      if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).some(key=>!['recordId','text'].includes(key)))throw errorStatus('Hosted AI accepts only a record ID and the included synthetic summary.',400);
+      const fixtureText=await getFixture;if(typeof b.text!=='string'||b.text.trim()!==fixtureText)throw errorStatus('Hosted AI accepts only the included synthetic discharge summary. No other text was sent to the provider.',400);
+      const store=makeStore(db,await db.loadState()),record=recordFor(store.data,b.recordId);if(!record.hostedSampleOnly)throw errorStatus('Hosted AI is limited to the included synthetic case.',400);if(record.patientConsent!==true)throw errorStatus('Patient consent is required before hosted inference.',403);if(record.doctorApproved)throw errorStatus('The doctor has verified this plan; create a new synthetic case to analyze again.',409);
+      if(!await db.allowAI(actor,now()))throw errorStatus('Hosted AI request limit reached. Retry after the quota window resets.',429);
+      const candidate=await extract(fixtureText),validTypes=['medication','appointment','diagnostic','recovery'],sourceText=fixtureText.toLowerCase();if(!candidate||typeof candidate.summary!=='string'||!Array.isArray(candidate.restrictions)||candidate.restrictions.length>20||candidate.restrictions.some(item=>typeof item!=='string'||!sourceText.includes(item.toLowerCase()))||!sourceText.includes(candidate.summary.toLowerCase())||!Array.isArray(candidate.instructions)||candidate.instructions.length>20||candidate.instructions.some(item=>!item||!validTypes.includes(item.type)||typeof item.title!=='string'||!item.title.trim()||typeof item.due!=='string'))throw errorStatus('Hosted AI returned content outside the included source or an invalid extraction schema.',502);
+      const checked=annotateExtraction(fixtureText,{...candidate,verification:'unverified',mode:'hosted-nvidia-free'});if(!checked.extraction.provenance?.version||checked.extraction.instructions.some(item=>!item.provenance?.sourceLineHash||!item.provenance.fields?.type||!item.provenance.fields?.title||(item.due!=='Date not specified'&&!item.provenance.fields?.due)))throw errorStatus('Hosted AI output did not pass source provenance checks.',502);
+      record.extraction=checked.extraction;record.safetyReview=checked.safetyReview;record.correctedInstructions=null;delete record.patientCorrectionsAt;record.doctorApproved=false;delete record.doctorApprovedAt;delete record.excludedInstructionIndexes;store.audit('document.ai_extracted',{recordId:record.id,mode:record.extraction.mode,verified:false,reviewIssues:record.safetyReview.issues.length});await store.save();return json(200,{extraction:record.extraction,safetyReview:record.safetyReview});
+    }
     if(method==='POST'&&path==='/api/upload'){
       requireRole(actor,'patient');if(b.consent!==true)throw errorStatus('Patient consent is required before upload.');if(b.pdfBase64||String(b.fileName||'').toLowerCase().endsWith('.pdf'))throw errorStatus('PDF parsing is disabled in the hosted demo until a free Docling service is verified.',415);const fixtureText=await getFixture;if(String(b.text||'').trim()!==fixtureText)throw errorStatus('Hosted demo accepts only the included synthetic discharge summary. No other document was stored or sent to an AI provider.',400);
       const store=makeStore(db,await db.loadState()),record={id:randomUUID(),patientId:'synthetic-patient-001',label:'Synthetic patient · MB-2048',documentType:'text',hostedSampleOnly:true,createdAt:now().toISOString(),patientConsent:true,caregiverConsent:b.caregiverConsent===true,extraction:null,correctedInstructions:null};store.data.records.unshift(record);store.audit('document.received',{recordId:record.id,bytes:Buffer.byteLength(fixtureText),documentType:'text',storedDocument:false});await store.save();return json(201,{recordId:record.id,notice:'Included synthetic summary accepted. Source text is not retained.'});

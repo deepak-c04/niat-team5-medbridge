@@ -23,7 +23,7 @@ export function createHostedExtractor({tokenProvider=getVercelOidcToken,generate
       if(instructions.some(i=>!i.title||!source.includes(i.title.toLowerCase())||!allowedDates.has(i.due)))throw new Error('Hosted AI returned content outside the included synthetic source.');
       const lineValue=label=>text.split(/\r?\n/).find(line=>new RegExp(`^${label}\\s*:`,`i`).test(line))?.replace(new RegExp(`^${label}\\s*:\\s*`,`i`),'')||'';
       const rawLanguage=String(parsed.language||'en').toLowerCase(),language=['en','te'].includes(rawLanguage)?rawLanguage:'en';
-      return {summary:lineValue('Summary').slice(0,1000),restrictions:lineValue('Restrictions')?[lineValue('Restrictions').slice(0,240)]:[],instructions,language,verification:'unverified',mode:'hosted-demo-ai'};
+      return {summary:lineValue('Summary').slice(0,1000),restrictions:lineValue('Restrictions')?[lineValue('Restrictions').slice(0,240)]:[],instructions,language,verification:'unverified',mode:'hosted-nvidia-free'};
     }catch(error){
       if(error?.status)throw error;
       const safeMessage=/size limit|invalid JSON|extraction schema|outside the included synthetic source|unsupported instruction type/.test(String(error?.message||''))?error.message:'The pinned free NVIDIA route is unavailable or returned an error. No provider/model fallback was attempted.';
