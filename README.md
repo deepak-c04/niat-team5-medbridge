@@ -30,7 +30,6 @@ No outbound appointment booking, pharmacy request, lab order, notification, or o
 Requires Node.js 22.13+ with `node:sqlite` (tested on Node 24.22.0). The hosted deployment adapter uses the dependencies listed in `package.json`; the local demo continues to use SQLite and local provider configuration.
 
 ```sh
-cd outputs/medbridge-mvp
 npm ci
 npm test
 npm start
@@ -95,7 +94,7 @@ Vercel OIDC supplies the hosted model token at runtime; the current local enviro
 
 ## Demo flow
 
-The [4:06 browser-page walkthrough](demo-walkthrough.mp4) records an actual synthetic `.txt` upload analyzed through local Ollama, labeled **LOCAL OLLAMA · LIVE AI** and **UNVERIFIED**, followed by field provenance, patient correction, clinician resolution, separate patient approval, the actual tool trace, missed-follow-up escalation, report, and consented caregiver view. It is H.264, 1440×900 at 25 fps, 2,870,151 bytes, and fully decodes. The earlier desktop recording is retained as [historical footage](demo-walkthrough-historical.mp4), not for submission. Hosted `DEMO SIMULATION` is deterministic parsing and is not presented as live AI.
+The primary [3:26 React + FastAPI browser walkthrough](demo-walkthrough-fastapi-react.mp4) shows the current UI using the bundled fictional text, clearly labeled deterministic simulation, patient correction, doctor verification, separate patient approval, local coordination tools/tasks/trace/report, and consent-limited caregiver view. It is H.264, 1440×900 at 25 fps, 2,324,720 bytes, and fully decodes. The [4:06 local Ollama alternate](demo-walkthrough.mp4) separately demonstrates synthetic live local AI, field provenance, and **UNVERIFIED** status; it is not evidence of hosted inference. The older desktop capture remains [historical footage](demo-walkthrough-historical.mp4).
 
 1. Sign in as `meera`, consent to the synthetic case (and caregiver visibility if desired), upload the included `.txt`, and choose **Analyze with AI** with Ollama active. Confirm **LOCAL OLLAMA · LIVE AI** and **UNVERIFIED**.
 2. Expand **Evidence & provenance** to inspect the label, source line, field spans, and hash-only evidence. No discharge source text is retained.
@@ -149,7 +148,7 @@ SQLite persists structured extraction, consent flags, coordination state, and au
 
 The prior security-reviewed source revision `fdd2957e876a778331365cae720ac0452e7823ca` passed 32/32 tests. The current hosted-AI adapter changes are verified separately in the submission evidence; hosted inference remains untested against a live provider. The walkthrough was captured at `9298f942c664284b4c90c3967ec5ea21bd897fa7` and remains synthetic/local-only.
 
-Run `npm ci`, `npm test`, and `npm run build` from this directory. Tests cover local auth/approval gates, synthetic provenance and adversarial contradictions, source-digest matching, stale-approval invalidation, hosted no-network inference disablement, role/consent workflow, quota/error behavior, Neon migration initialization and rollback, revision conflicts, source non-retention, and escalation idempotency. The manifest check does not claim a hosted deployment. A separate local Ollama inference smoke with synthetic data is documented above.
+Run `npm ci`, `npm test`, and `npm run build` from this directory. Tests cover local auth/approval gates, synthetic provenance and adversarial contradictions, source-digest matching, stale-approval invalidation, hosted no-network inference adapter behavior, role/consent workflow, quota/error behavior, Neon migration initialization and rollback, revision conflicts, source non-retention, and escalation idempotency. The manifest check does not claim a hosted deployment. A separate local Ollama inference smoke with synthetic data is documented above. Full QA results and unimplemented boundaries are in [SUBMISSION.md](SUBMISSION.md).
 
 ## Assigned repository research and reuse record
 

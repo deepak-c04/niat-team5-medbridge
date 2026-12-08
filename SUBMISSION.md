@@ -8,7 +8,9 @@
 
 ## Demo
 
-Watch the [4 minute 6 second walkthrough](demo-walkthrough.mp4) (H.264, 1440×900, 25 fps, 2,870,151 bytes). A browser-page recording shows an actual synthetic `.txt` upload, real local Ollama extraction, **LOCAL OLLAMA · LIVE AI**, **UNVERIFIED**, source-line/hash provenance, a patient-edited review gate, the doctor's recorded resolution, separate patient approval, the real tool trace, one missed-follow-up escalation, the report, and consent-limited caregiver view. The clip contains only synthetic records; credentials and other projects are not visible. Both the source recording and MP4 fully decode with FFmpeg, and start, extraction/review, trace, report, and ending caregiver frames were visually checked.
+Watch the [3 minute 26 second React + FastAPI walkthrough](demo-walkthrough-fastapi-react.mp4) (H.264, 1440×900, 25 fps, 2,324,720 bytes). It demonstrates the current React UI through the same-origin FastAPI gateway and local Node workflow API: patient consent and the bundled fictional summary, clearly labeled deterministic extraction marked **UNVERIFIED**, patient correction, doctor review and verification, separate patient approval, local tasks/tools/trace/report, then consent-limited caregiver access. Captions explicitly state that no booking, external traffic, hosted inference, or deployment is shown. The clip contains synthetic records only; credentials and other projects are not visible. Full decode and start/middle/end frames were checked.
+
+The [4 minute 6 second local Ollama walkthrough](demo-walkthrough.mp4) is retained as the AI alternate. It shows **LOCAL OLLAMA · LIVE AI**, **UNVERIFIED**, field provenance, and the same approval gates using only the bundled synthetic note. This new primary React clip uses deterministic simulation; it does not claim live AI.
 
 ## Agent and safety design
 
@@ -47,6 +49,26 @@ The hosted AI adapter is wired but has not been run against a live provider. `/a
 The local alternative under `fastapi-react/` is a React/Vite UI served by a FastAPI gateway, which proxies to the existing Node workflow API on loopback. FastAPI waits for the Node API readiness probe before startup completes, reports dependency failure through `/api/health`, and streams request bodies with a 7 MB cap before forwarding. The gateway boundary suite passes **5/5**; the existing Node suite passes **34/34**; the React production build (`vite build`), FastAPI import/compile, root manifest build, and `git diff --check` pass.
 
 A same-origin FastAPI-to-Node smoke was run against a fresh temporary SQLite database using deterministic simulation and synthetic fixture data only. It verified the React page response, unauthenticated 401, authenticated cookie login, consented upload, unverified extraction, patient review, doctor resolution and verification, doctor-role rejection for patient coordination, patient approval, four created tasks, actual tool trace, recovery report, consent-filtered caregiver state, and absence of the source summary from persisted records. The local Ollama and hosted NVIDIA providers were not called during this smoke. It does not constitute a hosted deployment or live AI verification.
+
+## Judge QA matrix
+
+Checks below were run locally against synthetic-only records. PASS means an automated regression or browser/API walkthrough exercised the behavior; it does not mean a production integration exists.
+
+| Severity | Area | Result | Evidence / boundary |
+|---|---|---|---|
+| Critical | Role authentication and data isolation | PASS | All six server-defined demo roles authenticate; unauthenticated access, client-selected roles, cross-role writes, and out-of-scope pharmacy/lab tasks are rejected. Admin sees redacted record metadata. |
+| Critical | Patient correction → doctor verification → patient approval | PASS | Patient edits create clinician review; unresolved flags block verification/coordination; doctor cannot coordinate; patient must separately approve. After resolution, the warning clears while historical flags remain in audit; edits invalidate stale approval. |
+| High | Consent and caregiver access | PASS | Patient document consent precedes upload; caregiver consent is separate; grant/revoke filters caregiver state. Caregiver is read-only and has no recovery report endpoint. |
+| High | Persistence and source privacy | PASS | SQLite migration/transaction/reopen checks pass; source text is transient, absent from stored state and audit. FastAPI smoke used a fresh temporary database. |
+| High | Coordination and failure recovery | PASS | Bounded local tools create tasks and flag overdue work. Pharmacy/lab problem reports create one deduplicated human escalation; unsupported actions are denied. |
+| Medium | Sessions and logout | PASS | HttpOnly/SameSite session cookie, server-side role, expiry, logout, and unauthenticated 401 paths are covered. Local credentials are ephemeral per run. |
+| Medium | React/FastAPI runtime | PASS | FastAPI readiness waits for the Node child; health is 503 when it is unavailable; gateway rejects oversized streamed requests. Same-origin login/cookie proxy and workflow smoke passed. |
+| Medium | AI and provenance | PASS / LIMITED | Local Ollama synthetic extraction was independently evidenced in the alternate clip. Current primary React clip uses labeled deterministic simulation. Provenance/contradiction gates have synthetic adversarial tests. Hosted inference is not live-tested. |
+| Not implemented | External booking, alerts, or live provider actions | NOT AVAILABLE | No pharmacy, diagnostic lab, clinic, traffic/notification, calendar, or messaging integration is connected. Tool effects stay in local SQLite. |
+| Not implemented | Arbitrary PDF upload in React mode | NOT AVAILABLE | React accepts only its bundled synthetic text fixture. The Node API has an optional Docling PDF path, but Docling is unconfigured and is not in the React walkthrough. |
+| Not implemented | Production healthcare deployment | NOT DEPLOYED | Vercel/Neon adapter is unprovisioned; no hosted database, public app, hosted inference request, production identity, or healthcare compliance validation. |
+
+Commands and current results: `npm test` **34/34**, `python3 -m unittest discover -s . -p 'test_*.py' -v` in `fastapi-react/` **5/5**, root `npm run build` PASS, `npm run build` in `fastapi-react/` PASS, JavaScript syntax checks PASS, Python compile PASS, `git diff --check` PASS, MP4 full decode PASS (206.52 seconds; H.264, 1440×900, 25 fps).
 
 ## Judge pack
 
