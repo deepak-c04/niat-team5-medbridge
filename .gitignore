@@ -16,4 +16,5 @@ data/*
 *.db-wal
 .vercel/
 .vercel
+/work/
 .env*

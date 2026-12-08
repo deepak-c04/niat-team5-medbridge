@@ -36,7 +36,7 @@ npm exec --yes --package=esbuild -- esbuild 'api/coordinate.js' --bundle --platf
 
 **Local AI evidence (8 Dec 2026):** Ollama `0.40.16`, model `qwen3.5:9b` (`d63f830f28d5`, 7.6 GB). A read-only inspection of the temporary capture database after the browser run showed `live-ai-ollama`, `unverified`, 4 extracted instructions, provenance v1, one patient-edit review issue, doctor approval, one actual orchestration run, 4 tasks, and one open escalation. The stored record did not contain the uploaded source text.
 
-The current source passed **34/34** Node tests, `npm run build`, JavaScript syntax checks across `src/*.js`, `public/app.js`, `test/*.js`, `scripts/*.js`, and `api/*.js`, all twelve Vercel route wrappers, and `git diff --check`. The manifest build check is separate from the actual Vercel deployment build. Live API verification against the deployed production alias used synthetic data only; see below. The refreshed video separately exercises local Ollama with a synthetic `.txt` file.
+The current source passed **36/36** Node tests, `npm run build`, JavaScript syntax checks across `src/*.js`, `public/app.js`, `test/*.js`, `scripts/*.js`, and `api/*.js`, all twelve Vercel route wrappers, and `git diff --check`. The manifest build check is separate from the actual Vercel deployment build. Live API verification against the deployed production alias used synthetic data only; see below. The refreshed video separately exercises local Ollama with a synthetic `.txt` file.
 
 ## Hosting and live inference status
 
