@@ -30,6 +30,8 @@ node --check src/*.js public/app.js test/*.js scripts/*.js api/*.js
 npm exec --yes --package=esbuild -- esbuild 'api/coordinate.js' --bundle --platform=node --format=esm '--external:node:*' --outfile=/tmp/medbridge-hosted-bundle.mjs
 ```
 
+**Local AI evidence (8 Dec 2026):** Ollama `0.40.16`, model `qwen3.5:9b` (`d63f830f28d5`, 7.6 GB). A read-only inspection of the temporary capture database after the browser run showed `live-ai-ollama`, `unverified`, 4 extracted instructions, provenance v1, one patient-edit review issue, doctor approval, one actual orchestration run, 4 tasks, and one open escalation. The stored record did not contain the uploaded source text.
+
 The full suite passed **31/31** after the final UI changes. `npm run build`, JavaScript syntax checks across `src/*.js`, `public/app.js`, `test/*.js`, `scripts/*.js`, and `api/*.js`, and `git diff --check` also passed. The repository build script validates the deployment manifest; it is not a hosted Vercel build. The refreshed video exercises local Ollama with an uploaded synthetic `.txt` file. No hosted inference has been made. The source and recording revision verified by this full test run is `9298f942c664284b4c90c3967ec5ea21bd897fa7`.
 
 ## Hosting and live inference status
