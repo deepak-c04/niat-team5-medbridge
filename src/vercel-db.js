@@ -7,7 +7,8 @@ export function createNeonDatabase({databaseUrl=process.env.DATABASE_URL, client
   const sql = clientFactory(databaseUrl);
   let ready;
   async function migrate() {
-    if (!ready) ready = (async()=>{
+    if (!ready) {
+      const attempt=(async()=>{
       const statements = [
         sql`CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
         sql`CREATE TABLE IF NOT EXISTS medbridge_state(id SMALLINT PRIMARY KEY CHECK(id=1), revision BIGINT NOT NULL DEFAULT 0, payload JSONB NOT NULL)`,
@@ -18,7 +19,9 @@ export function createNeonDatabase({databaseUrl=process.env.DATABASE_URL, client
         sql`INSERT INTO schema_migrations(version) VALUES(1) ON CONFLICT(version) DO NOTHING`,
       ];
       await sql.transaction(statements);
-    })();
+      })();
+      ready=attempt.catch(error=>{ready=undefined;throw error;});
+    }
     await ready;
   }
   return {
