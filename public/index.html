@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fa"><title>Medbridge — Recovery coordination</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/"><span class="brand-icon">m</span><span>medbridge<span class="brand-dot">.</span></span></a>
+      <div class="workspace-label">RECOVERY WORKSPACE</div>
+      <nav aria-label="Main navigation">
+        <button class="nav-item active" data-view="overview"><span>◫</span><span data-en="Overview" data-te="సారాంశం">Overview</span></button>
+        <button class="nav-item" data-view="plan"><span>✓</span><span data-en="Recovery plan" data-te="కోలుకునే ప్రణాళిక">Recovery plan</span><span class="nav-count" id="nav-open-count">0</span></button>
+        <button class="nav-item" data-view="agents"><span>✳</span><span>Agent activity</span></button>
+        <button class="nav-item" data-view="report"><span>▤</span><span>Care report</span></button>
+      </nav>
+      <div class="sidebar-bottom"><div class="secure-note"><span class="secure-icon">◈</span><div><b>Private demo workspace</b><small>Synthetic information only</small></div></div><div class="sidebar-footer">MEDBRIDGE · TEAM 5<br>Social good · MVP 0.1</div></div>
+    </aside>
+    <main class="main-area">
+      <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b>Recovery coordination</b></div><div class="top-controls"><label class="language-control"><span>అ</span><select id="language" aria-label="Language"><option value="en">English</option><option value="te">తెలుగు · Telugu</option></select></label><span class="demo-chip"><i></i> SYNTHETIC DEMO</span><label class="role-control"><span>Viewing as</span><select id="role" aria-label="Choose demo role"><option value="patient">Patient</option><option value="doctor">Doctor</option><option value="hospital-admin">Hospital admin</option><option value="caregiver">Caregiver</option><option value="pharmacy">Pharmacy</option><option value="diagnostic-lab">Diagnostic lab</option></select></label><div class="avatar">MD</div></div></header>
+      <section class="content">
+        <div id="notice" class="notice hidden" role="status"></div>
+        <div class="page-heading"><div><div class="eyebrow">TUESDAY, DECEMBER 8, 2026 <span>•</span> PATIENT MB-2048</div><h1 id="heading">Good morning, Meera <span class="wave">✳</span></h1><p id="subheading">Let’s make the next steps after discharge easier to manage.</p></div><button id="report-button" class="button button-quiet">↗ &nbsp; Export care report</button></div>
+        <div class="safety-banner"><span class="shield">◈</span><div><strong>Care-team approved, patient-led</strong><span>AI summaries stay unverified until a patient and doctor review them. Medbridge never diagnoses or changes treatment.</span></div><button class="banner-close" aria-label="Dismiss">×</button></div>
+        <section class="stats-grid" aria-label="Recovery progress"><article class="stat-card"><div class="stat-top"><span>Outstanding follow-ups</span><span class="stat-icon orange">◷</span></div><div class="stat-value" id="stat-open">0</div><div class="stat-foot"><span class="status-dot orange-dot"></span><span>Need a next step</span></div></article><article class="stat-card"><div class="stat-top"><span>Coordination complete</span><span class="stat-icon green">✓</span></div><div class="stat-value" id="stat-done">0</div><div class="stat-foot"><span class="status-dot green-dot"></span><span>Tasks marked complete</span></div></article><article class="stat-card"><div class="stat-top"><span>Missed appointments</span><span class="stat-icon red">!</span></div><div class="stat-value" id="stat-missed">0</div><div class="stat-foot"><span id="missed-foot">Safety agent watching</span></div></article><article class="stat-card"><div class="stat-top"><span>Care plan status</span><span class="stat-icon blue">⌁</span></div><div class="stat-value status-value" id="stat-verified">Not reviewed</div><div class="stat-foot"><span class="status-dot blue-dot"></span><span>Doctor verification required</span></div></article></section>
+        <div id="role-notice" class="role-notice hidden"></div>
+        <div class="dashboard-grid">
+          <section class="panel workflow-panel"><div class="panel-heading"><div><div class="section-kicker">YOUR RECOVERY JOURNEY</div><h2>Discharge to recovery</h2></div><span class="step-label" id="step-label">Step 1 of 4</span></div><div class="progress-track"><i id="progress-fill"></i></div><div class="steps" id="steps"></div>
+            <div class="workflow-content" id="workflow-content"></div>
+          </section>
+          <section class="panel agent-panel"><div class="panel-heading"><div><div class="section-kicker">COORDINATION TEAM</div><h2>Specialist agents</h2></div><span class="live-pill"><i></i> Ready</span></div><p class="agent-intro">Agents help organize the plan after your doctor verifies it.</p><div class="agent-list" id="agent-list"></div><div class="agent-foot"><span class="lock-mini">⌑</span> Agents can’t send clinical advice or contact external services in this demo.</div></section>
+        </div>
+        <div class="lower-grid"><section class="panel task-panel"><div class="panel-heading"><div><div class="section-kicker">NEXT STEPS</div><h2>Recovery checklist</h2></div><button class="text-button" data-view="plan">View all →</button></div><div id="task-list" class="task-list"></div></section><section class="panel escalation-panel"><div class="panel-heading"><div><div class="section-kicker">SAFETY & SUPPORT</div><h2>Needs attention</h2></div><span class="alert-badge" id="alert-count">0</span></div><div id="escalations" class="escalation-list"></div><div class="escalation-help">If you feel suddenly unwell, contact your clinician or local emergency service.</div></section></div>
+        <footer class="app-footer"><span>Medbridge coordinates care. Your clinician makes care decisions.</span><span>Local prototype · No real patient data</span></footer>
+      </section>
+    </main>
+  </div>
+  <div id="modal-root"></div><div id="auth-root"></div><script type="module" src="/app.js"></script>
+</body></html>
