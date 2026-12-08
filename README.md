@@ -1,8 +1,9 @@
 # Medbridge — recovery coordination MVP
 
-Medbridge helps a patient and care team organize the work that follows a hospital discharge. It extracts candidate instructions from a discharge summary, lets the patient correct them, requires a doctor to verify them, and queues coordination tasks only after patient approval.
+After hospital discharge, patients can lose track of medicines, follow-up visits, tests, and caregiver updates.
+MedBridge turns a synthetic discharge summary into reviewable coordination tasks, only after patient correction, doctor verification, and separate patient approval.
 
-> **Synthetic local demonstration only.** This prototype is not a clinical product. It does not diagnose, prescribe, change treatment, deliver clinical instructions, contact external organizations, or replace a clinician. Do not upload real patient information. The optional live AI path sends the supplied text to the configured model provider; the source text is never saved by this app. AI results remain unverified until reviewed.
+> **Synthetic demonstration only.** The deployed workflow uses deterministic simulation; the local Ollama path is the verified live-AI demo. This prototype is not a clinical product: it does not diagnose, prescribe, change treatment, deliver clinical instructions, contact external organizations, or replace a clinician. Do not enter real patient information. Live AI sends supplied text to its configured model provider; source text is not saved by this app. AI results remain unverified until reviewed.
 
 ## Problem and solution
 
@@ -100,6 +101,50 @@ The app is synthetic-only and does not book or contact pharmacies, labs, clinics
 ## Demo flow
 
 The primary [3:29 React + FastAPI browser walkthrough](demo-walkthrough-fastapi-react.mp4) shows the current UI using the bundled fictional text, clearly labeled deterministic simulation, patient correction, doctor verification, separate patient approval, local coordination tools/tasks/trace/report, and consent-limited caregiver view. It is H.264, 1440×900 at 25 fps, 2,411,308 bytes, and fully decodes. The [4:06 local Ollama alternate](demo-walkthrough.mp4) separately demonstrates synthetic live local AI, field provenance, and **UNVERIFIED** status; it is not evidence of hosted inference. The older desktop capture remains [historical footage](demo-walkthrough-historical.mp4).
+
+### Video narration script (about 4 minutes)
+
+Use the public site at <https://medbridge-niat.vercel.app>. The six synthetic reviewer accounts share password `123`; type it without reading it aloud. Keep the walkthrough on the fictional sample only.
+
+**0:00–0:25 — The problem and approach**
+
+“After a hospital stay, patients may have medicines, follow-up visits, tests, and recovery steps scattered across paperwork and calls. MedBridge brings those next steps into one shared coordination view. It does not make clinical decisions: the patient reviews the extraction, a doctor verifies it, and the patient separately approves coordination.”
+
+**0:25–0:55 — Patient starts a synthetic case**
+
+“I’m signing in as Meera, our synthetic patient. I’ll use the built-in fictional discharge summary and consent to process it. Caregiver access is a separate permission that the patient can revoke.”
+
+Choose the built-in sample and the clearly labeled **DEMO SIMULATION** option. Do not select **Analyze with AI** for this hosted walkthrough.
+
+**0:55–1:25 — Review the extraction**
+
+“The app has organized candidate instructions into medication, appointment, test, and recovery items. They are marked **UNVERIFIED**. This hosted demo is using deterministic simulation; the hosted live-AI route is currently unavailable and fails closed. Nothing here is a diagnosis or a new treatment recommendation.”
+
+Point to the unverified label, correct one field as the patient, and save.
+
+**1:25–2:10 — Doctor verifies**
+
+“Now I’m switching to Dr. Lee. The doctor checks the patient-reviewed plan and verifies it. This approval is a separate role and step; the patient cannot grant it to themselves.”
+
+Verify the plan in the doctor view. If the demo case presents a review issue, resolve or exclude it before verifying.
+
+**2:10–2:50 — Patient separately approves coordination**
+
+“Back as Meera, I can review the doctor-verified plan. Doctor verification alone does not create coordination tasks. I give a separate patient approval to create them.”
+
+Approve coordination and run the coordination action once.
+
+**2:50–3:35 — Tasks, trace, and report**
+
+“Here are the resulting coordination tasks and the run trace, which shows the plan, tool calls, outputs, and observations. The report makes outstanding or missed follow-ups visible to authorized users. These actions update the demo only; MedBridge does not book an appointment, send a pharmacy request, or place a lab order.”
+
+Show the task list, trace, and recovery report.
+
+**3:35–4:15 — Caregiver consent and close**
+
+“Meera can allow a caregiver to see the consented case, then revoke that access. The caregiver view is limited to what the patient authorized. MedBridge keeps the patient, doctor, and caregiver in control of their parts of the handoff.”
+
+Show caregiver access, then return to the patient and revoke it if time permits. Close with: “This is a synthetic coordination prototype. Its hosted workflow is a demo simulation, and it has no external clinical or booking integrations.”
 
 1. Sign in as `meera`, consent to the synthetic case (and caregiver visibility if desired), upload the included `.txt`, and choose **Analyze with AI** with Ollama active. Confirm **LOCAL OLLAMA · LIVE AI** and **UNVERIFIED**.
 2. Expand **Evidence & provenance** to inspect the label, source line, field spans, and hash-only evidence. No discharge source text is retained.
