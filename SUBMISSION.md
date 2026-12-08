@@ -8,7 +8,7 @@
 
 ## Demo
 
-Watch the [3 minute 22 second walkthrough](demo-walkthrough.mp4) (H.264, 1440×960, 25 fps, 6,328,886 bytes). The capture uses the real server-side local Ollama provider against the synthetic `.txt` discharge summary and shows **LOCAL OLLAMA · LIVE AI** and **UNVERIFIED** in the UI before review. It continues through patient correction, doctor verification, patient approval, agent tool calls, consent-limited caregiver view, and the report. The clip contains synthetic records only. `ffmpeg -v error -i demo-walkthrough.mp4 -f null -` completed successfully; opening, 45-second extraction review, middle trace, and closing caregiver/report frames were visually checked. The capture script fails unless both status labels and at least two extracted rows are visible.
+Watch the [4 minute 6 second walkthrough](demo-walkthrough.mp4) (H.264, 1440×900, 25 fps, 2,870,151 bytes). A browser-page recording shows an actual synthetic `.txt` upload, real local Ollama extraction, **LOCAL OLLAMA · LIVE AI**, **UNVERIFIED**, source-line/hash provenance, a patient-edited review gate, the doctor's recorded resolution, separate patient approval, the real tool trace, one missed-follow-up escalation, the report, and consent-limited caregiver view. The clip contains only synthetic records; credentials and other projects are not visible. Both the source recording and MP4 fully decode with FFmpeg, and start, extraction/review, trace, report, and ending caregiver frames were visually checked.
 
 ## Agent and safety design
 
@@ -30,7 +30,7 @@ node --check src/*.js public/app.js test/*.js scripts/*.js api/*.js
 npm exec --yes --package=esbuild -- esbuild 'api/coordinate.js' --bundle --platform=node --format=esm '--external:node:*' --outfile=/tmp/medbridge-hosted-bundle.mjs
 ```
 
-The test suite covers authentication and role boundaries, approval gates, SQLite migrations/reopen/rollback, real local persistence tools, AI provider configuration and bounds, source-text non-retention, and escalation idempotency. Final result on the implementation branch: **25 tests passed, 0 failed**. `npm run build`, `node --check src/*.js public/app.js test/*.js scripts/*.js api/*.js`, `git diff --check`, and an esbuild bundle of the Vercel endpoint passed. The bundle was 1.3 MB. The repository build script validates the local deployment manifest; it is not a hosted Vercel build. The submitted browser recording was generated in an isolated Playwright context against a fresh SQLite file with `MEDBRIDGE_AI_PROVIDER=ollama` and `MEDBRIDGE_OLLAMA_MODEL=qwen3.5:9b`; the capture script asserts the live-Ollama and unverified labels and checks that extraction rows were returned. The local inference was verified with the built-in synthetic summary. This is not a hosted inference or public deployment claim.
+The full suite passed **31/31** after the final UI changes. `npm run build`, JavaScript syntax checks across `src/*.js`, `public/app.js`, `test/*.js`, `scripts/*.js`, and `api/*.js`, and `git diff --check` also passed. The repository build script validates the deployment manifest; it is not a hosted Vercel build. The refreshed video exercises local Ollama with an uploaded synthetic `.txt` file. No hosted inference has been made.
 
 ## Hosting and live inference status
 
@@ -38,9 +38,32 @@ This branch adds an isolated Vercel Functions + Neon Postgres adapter, but it ha
 
 Setup manifest: Vercel project root `/`, Framework preset `Other`, output directory `public`, eleven explicit Node.js route functions in `api/`, each 45 seconds maximum, and a Neon Free `DATABASE_URL`. Hosted role passwords use backend-only `MEDBRIDGE_DEMO_PASSWORD_HASHES`, containing scrypt hashes; `scripts/hash-demo-password.js` generates one hidden-input password hash at a time. Idempotent Neon schema initialization runs transactionally on first API use. No account, project, database, credential, payment, or deployment was created.
 
-The hosted adapter only accepts the included synthetic discharge summary. It rejects arbitrary text and PDF before AI transmission, limits saved corrections to source phrases and dates, replaces free-form logistics notes, and blocks edits after doctor verification. The UI discloses before input that NVIDIA may log prompts and outputs. The fixed model is `nvidia/nemotron-3.5-lightning-free`, restricted to NVIDIA with the AI Gateway hard provider allowlist and no model/provider fallback. The model listing currently marks it Free, but NVIDIA states that all prompts and outputs are logged and that the model is trial-only, not production/business-critical. This is synthetic-demo-only; never use real patient, personal, confidential, or sensitive data. See [model details](https://vercel.com/ai-gateway/models/nvidia/nemotron-3.5-lightning-free), [Vercel OIDC](https://vercel.com/docs/ai-gateway/authentication-and-byok), and [provider allowlist semantics](https://vercel.com/docs/ai-gateway/models-and-providers/provider-options).
+Hosted live inference is explicitly disabled: `/api/extract` returns 503 before request-body parsing and cannot call the dormant provider client or quota counter. The hosted demo path accepts only the built-in synthetic summary and uses a deterministic parser labeled `DEMO SIMULATION`; it is not AI. This avoids sending discharge content to the trial provider, which logs inputs and outputs. The UI warns that hosted mode accepts only the synthetic fixture. The local synthetic flow remains the AI-powered evaluation path through loopback-only Ollama; it is independently labeled `LOCAL OLLAMA · LIVE AI` and remains `UNVERIFIED` until review. No hosted inference, database connection, or public deployment has been tested.
 
-The adapter applies a 30-attempt global daily AI cap, 3 attempts per role per hour, 48 KB request limit, 20 KB prompt cap, and bounded output/time. It preserves the patient correction → doctor verification → separate patient approval gates. All hosted inference and persistence tests use injected test doubles; no live request has been verified. The original local SQLite/Ollama flow and recording remain unchanged.
+## Judge pack
+
+**30-second pitch:** Medbridge closes the handoff gap after discharge. Local AI turns a synthetic discharge document into candidate medication, appointment, test, and recovery tasks. Patients can correct it, doctors verify it, and patients separately approve coordination. Each extracted field carries source-line evidence when grounded; unsupported or conflicting items block coordination until a doctor resolves or excludes them. The demo coordinates locally and never diagnoses, changes treatment, or contacts a real provider.
+
+**Reliable three-minute demo path:**
+
+1. Sign in as synthetic patient `meera`; upload the included synthetic summary and confirm patient consent (caregiver sharing is a separate checkbox).
+2. With local Ollama running, select **Analyze with AI**. Point out `LOCAL OLLAMA · LIVE AI` and `UNVERIFIED`; show the field provenance panel with label, line number, column span, and line hash.
+3. Save patient corrections. If an item changes, show the clinician review flag and explain that the old doctor approval is invalidated.
+4. Switch to doctor `dr-lee`; compare each flagged field with the original local document, record a resolution, and verify. Unresolved issues block coordination; ambiguous or conflicting tasks must be excluded.
+5. Switch back to patient; separately approve coordination. Show the actual agent tool trace, created checklist, missed follow-up escalation, consented caregiver view, and recovery report.
+
+**Three evidence-backed differentiators:**
+
+- Field-level traceability: local extraction stores label, line/column spans, and SHA-256 digests without source excerpts; synthetic tests cover unsupported fields and dates plus conflicting dates and medication amounts.
+- Independent human gates: tests show that patient correction cannot resolve clinician issues, doctor approval cannot substitute for patient coordination consent, and any changed field invalidates prior doctor approval.
+- Real but bounded AI with safe fallback semantics: local Ollama produced the synthetic demo extraction; separate hosted live inference is disabled, while deterministic hosted parsing is explicitly labeled simulation. No provider is claimed live in hosted mode.
+
+**Likely judge questions:**
+
+- *Is this a clinical decision or medication app?* No. It does not diagnose, prescribe, alter instructions, or send clinical messages. It organizes tasks from a clinician-approved source and requires separate doctor verification and patient consent.
+- *Is the deployed/hosted model doing the extraction?* No. There is no public deployment and no hosted AI request. The real AI path demonstrated is local Ollama on the synthetic fixture; hosted mode is a deterministic sample-only simulation because the trial provider logs prompts and outputs.
+
+**Limitations:** synthetic records only; local Ollama required for live AI; bounded text checks can miss contradictions and are not clinical validation; clinician must compare with the original source; PDF parsing needs an unconfigured Docling service; no clinic/pharmacy/lab communication, notifications, production identity controls, healthcare compliance certification, hosted database, or public deployment. The previous desktop recording is retained as `demo-walkthrough-historical.mp4` and is not the submission clip.
 
 
 ## Upstream research and publication

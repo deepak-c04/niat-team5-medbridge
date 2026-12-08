@@ -46,7 +46,11 @@ export async function runOrchestrator(store, {patientId, actor, patientApproved}
   const record=store.data.records.find(x=>x.id===patientId);
   if(!record?.doctorApproved) throw new Error('A doctor must verify the extraction first.');
   if(!record.patientConsent) throw new Error('Patient consent is required.');
-  const plan=record.correctedInstructions ?? record.extraction?.instructions ?? [];
+  if(!record.hostedSampleOnly&&!record.extraction?.provenance?.version) throw new Error('Field provenance is missing; re-upload and review this synthetic document.');
+  if(!record.safetyReview||record.safetyReview.status!=='clear'||record.safetyReview.required) throw new Error('Provenance or ambiguity review is pending; clinician review is required before coordination.');
+  const candidatePlan=record.correctedInstructions ?? record.extraction?.instructions ?? [];
+  const excluded=new Set(record.excludedInstructionIndexes||[]);
+  const plan=candidatePlan.filter((_,index)=>!excluded.has(index));
   if(plan.some(x=>unsafe.test(x.title))) throw new Error('Plan contains a prohibited clinical action and needs clinician review.');
   observe('Medication Reminder Agent','observation',`${plan.filter(x=>x.type==='medication').length} clinician-approved medication reminder(s) found. No dose advice is generated.`);
   observe('Appointment Coordinator','observation',`${plan.filter(x=>x.type==='appointment').length} follow-up appointment(s) found.`);

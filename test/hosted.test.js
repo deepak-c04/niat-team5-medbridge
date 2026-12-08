@@ -45,11 +45,12 @@ test('hosted synthetic workflow keeps upload transient and enforces patient/doct
   const bad=await request(handler,'/api/upload','POST',{text:'Patient: private non-synthetic record',consent:true},{cookie:patient});assert.equal(bad.status,400);assert.equal(db.snapshot().records.length,0);assert.equal(calls.length,0);
   const pdf=await request(handler,'/api/upload','POST',{pdfBase64:'JVBERi0xLjQ=',consent:true},{cookie:patient});assert.equal(pdf.status,415);
   const upload=await request(handler,'/api/upload','POST',{text:fixture,consent:true,caregiverConsent:true},{cookie:patient});assert.equal(upload.status,201);const {recordId}=await upload.json();assert.equal(JSON.stringify(db.snapshot()).includes('MEDBRIDGE SYNTHETIC DISCHARGE SUMMARY'),false);
-  const extraction=await request(handler,'/api/extract','POST',{recordId,text:fixture},{cookie:patient,'x-vercel-oidc-token':'present'});assert.equal(extraction.status,200);assert.equal((await extraction.json()).extraction.verification,'unverified');assert.equal(calls.length,1);
+  const blockedAI=await request(handler,'/api/extract','POST',{recordId,text:fixture},{cookie:patient,'x-vercel-oidc-token':'present'});assert.equal(blockedAI.status,503);assert.match((await blockedAI.json()).error,/disabled/);assert.equal(calls.length,0);assert.equal(db.aiCount(),0);
+  const extraction=await request(handler,'/api/demo-extract','POST',{recordId,text:fixture},{cookie:patient});assert.equal(extraction.status,200);const extracted=(await extraction.json()).extraction;assert.equal(extracted.verification,'unverified');assert.equal(extracted.mode,'demo-simulation');assert.equal(calls.length,0);
   const premature=await request(handler,'/api/coordinate','POST',{recordId,patientApproved:true},{cookie:patient});assert.equal(premature.status,409);
   const unsafeCorrection=await request(handler,'/api/correct','POST',{recordId,instructions:[{type:'appointment',title:'Patient phone 555-0101 confidential',due:'2026-12-07'}]},{cookie:patient});assert.equal(unsafeCorrection.status,400);assert.equal(JSON.stringify(db.snapshot()).includes('555-0101'),false);
   const corrected=await request(handler,'/api/correct','POST',{recordId,instructions:[{type:'appointment',title:'Contact the clinic to arrange a review',due:'2026-12-07'}]},{cookie:patient});assert.equal(corrected.status,200);
-  const doctor=await login(handler,'dr-lee');const approval=await request(handler,'/api/doctor-approve','POST',{recordId},{cookie:doctor});assert.equal(approval.status,200);
+  const doctor=await login(handler,'dr-lee');const approval=await request(handler,'/api/doctor-approve','POST',{recordId,resolutions:[]},{cookie:doctor});assert.equal(approval.status,200);
   const editsAfterApproval=await request(handler,'/api/correct','POST',{recordId,instructions:[{type:'appointment',title:'Contact the clinic to arrange a review',due:'2026-12-07'}]},{cookie:patient});assert.equal(editsAfterApproval.status,409);
   const noPatientApproval=await request(handler,'/api/coordinate','POST',{recordId,patientApproved:false},{cookie:patient});assert.equal(noPatientApproval.status,400);
   const competingRuns=await Promise.all([request(handler,'/api/coordinate','POST',{recordId,patientApproved:true},{cookie:patient}),request(handler,'/api/coordinate','POST',{recordId,patientApproved:true},{cookie:patient})]);assert.deepEqual(competingRuns.map(x=>x.status).sort(),[200,409]);const coordinated=competingRuns.find(x=>x.status===200);const result=await coordinated.json();assert.ok(result.run.trace.some(x=>x.phase==='tool_call'));assert.equal(result.tasks.length,1);assert.equal(db.snapshot().tasks.length,1);
@@ -59,11 +60,11 @@ test('hosted synthetic workflow keeps upload transient and enforces patient/doct
   assert.equal(JSON.stringify(db.snapshot()).includes('Patient: private non-synthetic record'),false);
 });
 
-test('hosted role escalation and shared AI quota reject without invoking the model',async()=>{
+test('hosted role escalation and live extraction are disabled without invoking the model or quota',async()=>{
   const db=mockDb({quota:false}),handler=createHostedHandler({db,fixture,env,extract:async()=>{throw new Error('must not run');}}),patient=await login(handler,'meera');
   const role=await request(handler,'/api/doctor-approve','POST',{recordId:'not-a-record'},{cookie:patient});assert.equal(role.status,403);
   const upload=await request(handler,'/api/upload','POST',{text:fixture,consent:true},{cookie:patient});const {recordId}=await upload.json();
-  const res=await request(handler,'/api/extract','POST',{recordId,text:fixture},{cookie:patient,'x-vercel-oidc-token':'present'});assert.equal(res.status,429);assert.equal(db.aiCount(),1);assert.equal(db.snapshot().records[0].extraction,null);
+  const res=await request(handler,'/api/extract','POST',{recordId,text:fixture},{cookie:patient,'x-vercel-oidc-token':'present'});assert.equal(res.status,503);assert.equal(db.aiCount(),0);assert.equal(db.snapshot().records[0].extraction,null);
 });
 
 test('hosted errors do not reveal database connection details',async()=>{const db=mockDb();db.getSession=async()=>{throw new Error('postgres://demo-secret@db.example/private');};const handler=createHostedHandler({db,fixture,env});const res=await request(handler,'/api/state','GET',null,{cookie:'mb_session=synthetic'});assert.equal(res.status,500);const message=(await res.json()).error;assert.match(message,/Hosted service error/);assert.equal(message.includes('demo-secret'),false);});
