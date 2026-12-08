@@ -26,7 +26,7 @@ No outbound appointment booking, pharmacy request, lab order, notification, or o
 
 ## Run locally
 
-Requires Node.js 22.13+ with `node:sqlite` (tested on Node 24.22.0). There are no npm dependencies.
+Requires Node.js 22.13+ with `node:sqlite` (tested on Node 24.22.0). The local app uses Node built-ins; the separate Cloudflare adapter adds its development CLI and Vite plugin as dev dependencies.
 
 ```sh
 cd outputs/medbridge-mvp
@@ -44,7 +44,23 @@ MEDBRIDGE_AI_PROVIDER=ollama MEDBRIDGE_OLLAMA_MODEL=qwen3.5:9b npm start
 
 The server talks to Ollama using a bounded `/api/chat` request. Uploaded text is sent only to the local loopback service and is never persisted by Medbridge. The UI identifies local inference as **LOCAL OLLAMA · LIVE AI**; every result remains **UNVERIFIED** until review. For a hosted OpenAI-compatible provider, use `OPENAI_API_KEY` on the server (optional `OPENAI_BASE_URL` and `OPENAI_MODEL`); the key is never returned to the browser. This checkout verified a real local inference using only the built-in synthetic summary. No hosted OpenAI credential is configured, Gemini support is not implemented, and Docling PDF conversion remains unconfigured without `DOCLING_URL`.
 
-No hosted deployment is configured or claimed. A Cloudflare Workers + D1 + Workers AI path is technically plausible on free quotas, but this checkout is not deployable there as-is: Workers documents `node:sqlite` as a nonfunctional stub, while this app currently uses Node's file-backed SQLite and `node:http` server entry point. A real port must replace that persistence layer with D1, adapt request handling to the Worker runtime, move sessions away from isolate memory, and replace loopback-only Ollama with Workers AI. It must then pass the same auth, consent, source-retention, approval-gate, and end-to-end workflow checks in that runtime. We did not perform that port or deploy. Current documented free quotas include 100,000 Worker requests/day and 10 ms CPU per request, D1 5 million rows read/day, 100,000 rows written/day and 5 GB aggregate storage, and Workers AI 10,000 Neurons/day; limits are enforced and service can fail at quota. See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), and [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+## Cloudflare Worker adapter
+
+The optional `cloudflare/worker.js` keeps the same UI/API workflow while replacing the Node server with a Worker handler, file-backed SQLite with row-level D1 reads and writes, in-memory sessions with random opaque tokens hashed in D1, and local Ollama with the Workers AI binding. It uses a dedicated schema in `cloudflare/migrations/0001_medbridge.sql`; the D1 identifier in `cloudflare.config.ts` is a local-only placeholder and does not point at any existing project database. Per-role demo passwords come from the secret `MEDBRIDGE_DEMO_PASSWORDS_JSON`; no credentials are committed. For local `cf dev`, Workers AI is deliberately disabled and the UI's labeled `DEMO SIMULATION` path is available. The unit integration test injects a deterministic AI response only as a test double. A real Workers AI inference was not run because the connected Cloudflare account is not no-cost eligible.
+
+Local Worker validation (does not create remote resources):
+
+```sh
+npm ci
+cp cloudflare/.dev.vars.example .dev.vars
+# Replace each role password with a distinct random value of at least 16 characters.
+npm run cf:migrate:local
+npm run cf:dev
+```
+
+The private `.dev.vars` file is ignored by Git; the checked-in `.dev.vars.example` contains placeholders only. The local D1 migration is stored under `.cloudflare/state`; local development disables AI so tests and the demo cannot call a hosted model.
+
+**No hosted deployment is configured or claimed.** The connected Cloudflare account is not confirmed no-cost eligible, so this adapter was not deployed and no Cloudflare resource was created. To deploy later, first verify a no-cost account, create a dedicated Medbridge D1 there, replace the placeholder ID, apply the D1 migration, set the per-role password secret, explicitly enable `MEDBRIDGE_WORKERS_AI_ENABLED=true`, and then run the full remote workflow checks. Existing Workers/D1 resources from other projects must not be reused. Current documented free quotas include 100,000 Worker requests/day and 10 ms CPU per request, D1 5 million rows read/day, 100,000 rows written/day and 5 GB aggregate storage, and Workers AI 10,000 Neurons/day; limits are enforced and service can fail at quota. See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), and [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
 
 ## Demo flow
 
@@ -61,6 +77,8 @@ The [demo walkthrough](demo-walkthrough.mp4) shows a synthetic `.txt` upload ana
 The synthetic sample includes a follow-up due date of 2026-12-07 so the safety workflow demonstrates a missed follow-up. It does not make a real appointment or contact a clinic.
 
 ## Agent architecture
+
+The Cloudflare adapter runs the same approval gates and agent actions through a Worker and D1. The original local Node/SQLite implementation remains supported.
 
 ```mermaid
 flowchart TD

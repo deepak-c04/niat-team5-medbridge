@@ -1,0 +1,6 @@
+# Copy to .dev.vars and replace these with random role-specific values of at least 16 characters.
+# Keep the real .dev.vars file private; it is ignored by Git.
+MEDBRIDGE_DEMO_PASSWORDS_JSON={"meera":"replace-with-random-patient-passphrase","dr-lee":"replace-with-random-doctor-passphrase","admin":"replace-with-random-admin-passphrase","caregiver":"replace-with-random-caregiver-passphrase","pharmacy":"replace-with-random-pharmacy-passphrase","lab":"replace-with-random-lab-passphrase"}
+DOCLING_URL=
+# Required by the secret binding; ignored while DOCLING_URL is blank. Replace locally with a random value.
+DOCLING_SERVE_API_KEY=local-only-placeholder-not-a-real-key

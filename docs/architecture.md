@@ -23,6 +23,8 @@ flowchart LR
   SQLite --> Views[Role-scoped patient / caregiver / partner views]
 ```
 
+The same review/approval contract also has a separate Cloudflare adapter: Worker HTTP handler → Workers AI extraction and D1 persistence. Its D1 schema lives in `cloudflare/migrations/`; local development uses an isolated local D1 simulation. The original Node/SQLite/Ollama path remains unchanged.
+
 ## Run contract
 
 - Extraction returns candidate facts only, marked unverified.
