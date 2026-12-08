@@ -26,10 +26,11 @@ No outbound appointment booking, pharmacy request, lab order, notification, or o
 
 ## Run locally
 
-Requires Node.js 22.13+ with `node:sqlite` (tested on Node 24.22.0). There are no npm dependencies.
+Requires Node.js 22.13+ with `node:sqlite` (tested on Node 24.22.0). The hosted deployment adapter uses the dependencies listed in `package.json`; the local demo continues to use SQLite and local provider configuration.
 
 ```sh
 cd outputs/medbridge-mvp
+npm ci
 npm test
 npm start
 ```
@@ -45,6 +46,28 @@ MEDBRIDGE_AI_PROVIDER=ollama MEDBRIDGE_OLLAMA_MODEL=qwen3.5:9b npm start
 The server talks to Ollama using a bounded `/api/chat` request. Uploaded text is sent only to the local loopback service and is never persisted by Medbridge. The UI identifies local inference as **LOCAL OLLAMA · LIVE AI**; every result remains **UNVERIFIED** until review. For a hosted OpenAI-compatible provider, use `OPENAI_API_KEY` on the server (optional `OPENAI_BASE_URL` and `OPENAI_MODEL`); the key is never returned to the browser. This checkout verified a real local inference using only the built-in synthetic summary. No hosted OpenAI credential is configured, Gemini support is not implemented, and Docling PDF conversion remains unconfigured without `DOCLING_URL`.
 
 No hosted deployment is configured or claimed. A Cloudflare Workers + D1 + Workers AI path is technically plausible on free quotas, but this checkout is not deployable there as-is: Workers documents `node:sqlite` as a nonfunctional stub, while this app currently uses Node's file-backed SQLite and `node:http` server entry point. A real port must replace that persistence layer with D1, adapt request handling to the Worker runtime, move sessions away from isolate memory, and replace loopback-only Ollama with Workers AI. It must then pass the same auth, consent, source-retention, approval-gate, and end-to-end workflow checks in that runtime. We did not perform that port or deploy. Current documented free quotas include 100,000 Worker requests/day and 10 ms CPU per request, D1 5 million rows read/day, 100,000 rows written/day and 5 GB aggregate storage, and Workers AI 10,000 Neurons/day; limits are enforced and service can fail at quota. See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), and [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+
+## Vercel + Neon deployment adapter (not yet deployed)
+
+This branch adds a separate Vercel Functions adapter and Neon Postgres persistence. It does not replace the local Node/SQLite/Ollama demo. The adapter implements the existing patient → patient correction → doctor verification → patient approval → local coordination task workflow, including persistent hashed-password sessions, consent-filtered caregiver state, role-scoped partner tasks, audit metadata, report, actual orchestration trace, and persistent tool outputs. The database is initialized from the idempotent `db/migrations/001_initial.sql` schema on the first API request using a Neon transaction; the request adapter also uses a revision check so concurrent full-state writes fail with HTTP 409 instead of silently overwriting newer data.
+
+### Deployment manifest
+
+- Vercel project root: repository root (`/`).
+- Framework preset: **Other**; output directory: `public` (declared in `vercel.json`).
+- Runtime: Vercel Node.js Function in `api/[...path].js`, maximum duration 45 seconds.
+- Required server-only variables: `DATABASE_URL` from a Neon Free project and `MEDBRIDGE_DEMO_PASSWORD_HASHES` (JSON object of demo usernames to `scrypt$<base64url salt>$<128-char hex hash>` values). Never set these as client-exposed `NEXT_PUBLIC_*` variables.
+- To create each password hash, run `node scripts/hash-demo-password.js meera` (or one of `dr-lee`, `admin`, `caregiver`, `pharmacy`, `lab`) in an interactive terminal; enter a unique synthetic-demo password at the hidden prompt. Combine the printed one-property JSON objects into the secret variable. Raw passwords are not included in Git.
+- No AI key is needed. A Vercel deployment receives its OIDC token in the function request and uses it server-side with AI Gateway. Local calls intentionally have no Vercel token path; tests inject stubs and never call the network.
+- No database project, Vercel project, hosted environment variables, or deployment was created by this branch. A Vercel Hobby account and a Neon Free project must be selected/configured by the project owner before deployment. Do not connect the unrelated existing Vercel project.
+
+### Hosted AI and privacy boundary
+
+The hosted adapter accepts only an exact match for the included `fixtures/synthetic-discharge-summary.txt`; all other uploaded text is rejected before persistence or provider transmission. Hosted PDF parsing is disabled until a free Docling service is verified. The UI shows a disclosure before upload and again before analysis. The only configured hosted model is `nvidia/nemotron-3.5-lightning-free`, restricted to provider `nvidia` using AI Gateway's hard provider allowlist. No model/provider fallback is configured. The model is currently listed as Free, but its provider states that prompts and outputs may be logged and that this route is trial-only, not for production or business-critical use. Therefore this adapter is for a synthetic demo only: never send real patient, personal, confidential, or sensitive data. See the [model listing](https://vercel.com/ai-gateway/models/nvidia/nemotron-3.5-lightning-free), [AI Gateway OIDC docs](https://vercel.com/docs/ai-gateway/authentication-and-byok), and [provider allowlist behavior](https://vercel.com/docs/ai-gateway/models-and-providers/provider-options).
+
+Database-backed quota guards cap the demo at 30 hosted AI attempts per UTC day globally and 3 per role per hour; request bodies are capped at 48 KB, the AI prompt at 20 KB, output at 32 KB/1,200 tokens, and provider time at 30 seconds. No paid fallback or credit activation is used. These are application guards, not a guarantee that provider pricing or availability will remain unchanged; review the model listing before any later deployment. Results stay `unverified` until patient review and doctor verification, and tasks still require a separate patient approval. The application does not make clinical decisions or send real appointments, pharmacy requests, or lab orders.
+
+Vercel OIDC authentication is documented for deployed functions; the current local environment has no Vercel project token, Neon URL, or demo password hashes. No live hosted inference, database connection, or hosted end-to-end flow has been tested. The adapter's tests use injected database/provider doubles and assert that local paths do not make network calls. Neon Free currently lists $0 pricing and enforced compute/storage/transfer limits; Vercel Hobby pauses at included limits. Check current [Neon pricing](https://neon.com/pricing), [Vercel Hobby limits](https://vercel.com/docs/limits/overview), and Vercel's [function runtime behavior](https://vercel.com/docs/functions/runtimes) before enabling a project.
 
 ## Demo flow
 
@@ -100,7 +123,7 @@ SQLite persists structured extraction, consent flags, coordination state, and au
 
 ## Checks
 
-Run `npm test` from this directory. Tests cover auth failures and role boundaries, the full approval path, both AI provider configuration paths, loopback restrictions and response bounds, the no-source-retention invariant, SQLite migration/reopen/transaction rollback, actual tool outputs, and idempotent escalation. A separate real inference smoke with local `qwen3.5:9b` is documented above.
+Run `npm ci`, `npm test`, and `npm run build` from this directory. Tests cover local auth/approval gates and hosted adapter no-secret/no-network paths, model/provider pinning, output bounds, role/consent workflow, quota/error behavior, Neon migration initialization and rollback, revision conflicts, source non-retention, and escalation idempotency. The manifest check does not claim a hosted deployment. A separate local Ollama inference smoke with synthetic data is documented above.
 
 ## Assigned repository research and reuse record
 

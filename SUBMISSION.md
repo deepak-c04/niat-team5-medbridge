@@ -23,19 +23,25 @@ Authentication verifies server-side password hashes and uses opaque server sessi
 Run from this directory:
 
 ```sh
+npm ci
 npm test
-node --check src/*.js public/app.js test/*.js
+npm run build
+node --check src/*.js public/app.js test/*.js scripts/*.js api/*.js
+npm exec --yes --package=esbuild -- esbuild 'api/[...path].js' --bundle --platform=node --format=esm '--external:node:*' --outfile=/tmp/medbridge-hosted-bundle.mjs
 ```
 
-The test suite covers authentication and role boundaries, approval gates, SQLite migrations/reopen/rollback, real local persistence tools, AI provider configuration and bounds, source-text non-retention, and escalation idempotency. Final result: **14 tests passed, 0 failed**; syntax checks and `git diff --check` passed. The submitted browser recording was generated in an isolated Playwright context against a fresh SQLite file with `MEDBRIDGE_AI_PROVIDER=ollama` and `MEDBRIDGE_OLLAMA_MODEL=qwen3.5:9b`; the capture script asserts the live-Ollama and unverified labels and checks that extraction rows were returned. The local inference was verified with the built-in synthetic summary. This is not a hosted inference or public deployment claim.
+The test suite covers authentication and role boundaries, approval gates, SQLite migrations/reopen/rollback, real local persistence tools, AI provider configuration and bounds, source-text non-retention, and escalation idempotency. Final result on the implementation branch: **22 tests passed, 0 failed**. `npm run build`, `node --check src/*.js public/app.js test/*.js scripts/*.js api/*.js`, `git diff --check`, and an esbuild bundle of the Vercel function passed. The Vercel function bundle was 1.3 MB. The repository build script validates the local deployment manifest; it is not a hosted Vercel build. The submitted browser recording was generated in an isolated Playwright context against a fresh SQLite file with `MEDBRIDGE_AI_PROVIDER=ollama` and `MEDBRIDGE_OLLAMA_MODEL=qwen3.5:9b`; the capture script asserts the live-Ollama and unverified labels and checks that extraction rows were returned. The local inference was verified with the built-in synthetic summary. This is not a hosted inference or public deployment claim.
 
-## Hosting assessment
+## Hosting and live inference status
 
-No hosted app has been deployed. Cloudflare could provide a no-cost prototype path with Workers, D1, and a Workers AI model that fits the included quota, but the present Node app is not compatible as-is. Cloudflare lists `node:sqlite` as a nonfunctional stub in Workers. Medbridge currently uses file-backed Node SQLite, a Node HTTP server entry point, in-memory sessions, and loopback Ollama. A complete port must replace persistence with D1, adapt the handler and session design to Workers, replace local Ollama with Workers AI, and re-run the security and end-to-end checks there.
+This branch adds an isolated Vercel Functions + Neon Postgres adapter, but it has **not** been deployed and no live hosted inference or database request has been made. The verified account access is Vercel Hobby; the only visible existing Vercel project is unrelated and must remain untouched. No Neon project or database URL is configured.
 
-As checked on 8 December 2026, the documented Free quotas are: Workers 100,000 requests/day and 10 ms CPU/invocation; D1 5 million rows read/day, 100,000 rows written/day, and 5 GB aggregate storage; Workers AI 10,000 Neurons/day. These quotas can reject further work when exceeded. The port, model choice, account configuration, public health path, and complete workflow have not been verified, so this submission does not claim the hosted app works or that its operation will remain within the free quotas.
+Setup manifest: Vercel project root `/`, Framework preset `Other`, output directory `public`, Node.js handler `api/[...path].js` (45 second maximum), and a Neon Free `DATABASE_URL`. Hosted role passwords use backend-only `MEDBRIDGE_DEMO_PASSWORD_HASHES`, containing scrypt hashes; `scripts/hash-demo-password.js` generates one hidden-input password hash at a time. Idempotent Neon schema initialization runs transactionally on first API use. No account, project, database, credential, payment, or deployment was created.
 
-References: [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+The hosted adapter only accepts the included synthetic discharge summary. It rejects arbitrary text and PDF before AI transmission, and the UI discloses before input that NVIDIA may log prompts and outputs. The fixed model is `nvidia/nemotron-3.5-lightning-free`, restricted to NVIDIA with the AI Gateway hard provider allowlist and no model/provider fallback. The model listing currently marks it Free, but NVIDIA states that prompts and outputs may be logged and that the model is trial-only, not production/business-critical. This is synthetic-demo-only; never use real patient, personal, confidential, or sensitive data. See [model details](https://vercel.com/ai-gateway/models/nvidia/nemotron-3.5-lightning-free), [Vercel OIDC](https://vercel.com/docs/ai-gateway/authentication-and-byok), and [provider allowlist semantics](https://vercel.com/docs/ai-gateway/models-and-providers/provider-options).
+
+The adapter applies a 30-attempt global daily AI cap, 3 attempts per role per hour, 48 KB request limit, 20 KB prompt cap, and bounded output/time. It preserves the patient correction → doctor verification → separate patient approval gates. All hosted inference and persistence tests use injected test doubles; no live request has been verified. The original local SQLite/Ollama flow and recording remain unchanged.
+
 
 ## Upstream research and publication
 

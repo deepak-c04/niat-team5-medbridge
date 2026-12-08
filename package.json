@@ -5,6 +5,13 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node scripts/check-hosted-build.js"
+  },
+  "dependencies": {
+    "@ai-sdk/gateway": "^4.0.163",
+    "@neondatabase/serverless": "^1.2.2",
+    "@vercel/oidc": "^5.0.2",
+    "ai": "^7.1.1"
   }
 }

@@ -1,0 +1,7 @@
+{
+  "framework": null,
+  "outputDirectory": "public",
+  "functions": {
+    "api/[...path].js": {"maxDuration": 45}
+  }
+}
