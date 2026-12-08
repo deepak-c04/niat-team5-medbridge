@@ -126,6 +126,8 @@ SQLite persists structured extraction, consent flags, coordination state, and au
 
 ## Checks
 
+The source and walkthrough revision that passed the full suite is `9298f942c664284b4c90c3967ec5ea21bd897fa7`.
+
 Run `npm ci`, `npm test`, and `npm run build` from this directory. Tests cover local auth/approval gates, synthetic provenance and adversarial contradictions, source-digest matching, stale-approval invalidation, hosted no-network inference disablement, role/consent workflow, quota/error behavior, Neon migration initialization and rollback, revision conflicts, source non-retention, and escalation idempotency. The manifest check does not claim a hosted deployment. A separate local Ollama inference smoke with synthetic data is documented above.
 
 ## Assigned repository research and reuse record

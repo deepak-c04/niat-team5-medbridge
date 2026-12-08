@@ -30,7 +30,7 @@ node --check src/*.js public/app.js test/*.js scripts/*.js api/*.js
 npm exec --yes --package=esbuild -- esbuild 'api/coordinate.js' --bundle --platform=node --format=esm '--external:node:*' --outfile=/tmp/medbridge-hosted-bundle.mjs
 ```
 
-The full suite passed **31/31** after the final UI changes. `npm run build`, JavaScript syntax checks across `src/*.js`, `public/app.js`, `test/*.js`, `scripts/*.js`, and `api/*.js`, and `git diff --check` also passed. The repository build script validates the deployment manifest; it is not a hosted Vercel build. The refreshed video exercises local Ollama with an uploaded synthetic `.txt` file. No hosted inference has been made.
+The full suite passed **31/31** after the final UI changes. `npm run build`, JavaScript syntax checks across `src/*.js`, `public/app.js`, `test/*.js`, `scripts/*.js`, and `api/*.js`, and `git diff --check` also passed. The repository build script validates the deployment manifest; it is not a hosted Vercel build. The refreshed video exercises local Ollama with an uploaded synthetic `.txt` file. No hosted inference has been made. The source and recording revision verified by this full test run is `9298f942c664284b4c90c3967ec5ea21bd897fa7`.
 
 ## Hosting and live inference status
 
