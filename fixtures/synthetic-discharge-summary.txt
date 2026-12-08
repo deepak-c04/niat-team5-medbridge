@@ -1,0 +1,8 @@
+MEDBRIDGE SYNTHETIC DISCHARGE SUMMARY
+Patient: Meera Narayan (fictional)
+Summary: Recovering at home after a planned procedure.
+Medication: Take the medicine exactly as listed on the clinician-approved label.
+Follow-up: Contact the clinic to arrange a review [due=2026-12-07]
+Test: Ask the diagnostic lab to schedule the ordered blood test.
+Recovery: Follow the written recovery instructions from your care team.
+Restrictions: Follow the restrictions printed in the original discharge paperwork.
