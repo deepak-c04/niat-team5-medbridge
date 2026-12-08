@@ -7,9 +7,9 @@ import {createHostedExtractor,HOSTED_MODEL,HOSTED_PROVIDER} from '../src/hosted-
 import {createHostedHandler,hostedLimits} from '../src/hosted-handler.js';
 import {USERNAMES} from '../src/auth.js';
 
-function mockDb({quota=true}={}){
+function mockDb({quota=true,now=()=>new Date()}={}){
   let state={records:[],tasks:[],escalations:[],runs:[],audit:[]},revision=0,aiCalls=0;const sessions=new Map();
-  return {async loadState(){return {revision,data:structuredClone(state)};},async saveState(expected,next){if(expected!==revision)throw Object.assign(new Error('conflict'),{status:409});state=structuredClone(next);return ++revision;},async createSession(hash,actor,expiresAt){sessions.set(hash,{actor,expires_at:expiresAt});},async getSession(hash){const s=sessions.get(hash);return s&&new Date(s.expires_at)>new Date()?s:null;},async deleteSession(hash){sessions.delete(hash);},async allowAI(){aiCalls++;return quota;},snapshot:()=>structuredClone(state),aiCount:()=>aiCalls};
+  return {async loadState(){return {revision,data:structuredClone(state)};},async saveState(expected,next){if(expected!==revision)throw Object.assign(new Error('conflict'),{status:409});state=structuredClone(next);return ++revision;},async createSession(hash,actor,expiresAt){sessions.set(hash,{actor,expires_at:expiresAt});},async getSession(hash){const s=sessions.get(hash);return s&&new Date(s.expires_at)>now()?s:null;},async deleteSession(hash){sessions.delete(hash);},async allowAI(){aiCalls++;return quota;},snapshot:()=>structuredClone(state),aiCount:()=>aiCalls};
 }
 function passwordHash(password){const salt=randomBytes(16),hash=scryptSync(password,salt,64);return `scrypt$${salt.toString('base64url')}$${hash.toString('hex')}`;}
 const demoPasswords=Object.fromEntries(Object.values(USERNAMES).map(u=>[u,`demo-${u}-synthetic-only`]));
@@ -57,6 +57,10 @@ test('hosted synthetic workflow keeps upload transient and enforces patient/doct
   const duplicateRun=await request(handler,'/api/coordinate','POST',{recordId,patientApproved:true},{cookie:patient});assert.equal(duplicateRun.status,409);
   const note=await request(handler,'/api/task-status','POST',{taskId:result.tasks[0].id,status:'problem',note:'real phone 555-0101 confidential'},{cookie:patient});assert.equal(note.status,200);assert.equal(JSON.stringify(db.snapshot()).includes('555-0101'),false);assert.equal(db.snapshot().tasks[0].note,'Logistics issue reported by demo role');
   const caregiver=await login(handler,'caregiver');const view=await request(handler,'/api/state','GET',null,{cookie:caregiver});assert.equal((await view.json()).records.length,1);
+  const deniedConsent=await request(handler,'/api/caregiver-consent','POST',{recordId,consent:false},{cookie:caregiver});assert.equal(deniedConsent.status,403);
+  const revoked=await request(handler,'/api/caregiver-consent','POST',{recordId,consent:false},{cookie:patient});assert.equal(revoked.status,200);const caregiverAfterRevoke=await (await request(handler,'/api/state','GET',null,{cookie:caregiver})).json();assert.equal(caregiverAfterRevoke.records.length,0);assert.equal(caregiverAfterRevoke.tasks.length,0);assert.equal(caregiverAfterRevoke.escalations.length,0);assert.equal(caregiverAfterRevoke.runs.length,0);assert.equal(caregiverAfterRevoke.audit.length,0);
+  const missingConsent=await request(handler,'/api/caregiver-consent','POST',{recordId},{cookie:patient});assert.equal(missingConsent.status,400);
+  const logout=await request(handler,'/api/logout','POST',null,{cookie:caregiver});assert.equal(logout.status,200);assert.match(logout.headers.get('set-cookie'),/HttpOnly; SameSite=Strict; Path=\/; Max-Age=0; Secure/);const afterLogout=await request(handler,'/api/state','GET',null,{cookie:caregiver});assert.equal(afterLogout.status,401);
   assert.equal(JSON.stringify(db.snapshot()).includes('Patient: private non-synthetic record'),false);
 });
 
@@ -66,5 +70,7 @@ test('hosted role escalation and live extraction are disabled without invoking t
   const upload=await request(handler,'/api/upload','POST',{text:fixture,consent:true},{cookie:patient});const {recordId}=await upload.json();
   const res=await request(handler,'/api/extract','POST',{recordId,text:fixture},{cookie:patient,'x-vercel-oidc-token':'present'});assert.equal(res.status,503);assert.equal(db.aiCount(),0);assert.equal(db.snapshot().records[0].extraction,null);
 });
+
+test('hosted sessions expire at the eight-hour boundary',async()=>{let instant=new Date('2026-01-01T00:00:00.000Z');const now=()=>new Date(instant),db=mockDb({now}),handler=createHostedHandler({db,fixture,env,now}),patient=await login(handler,'meera');assert.equal((await request(handler,'/api/state','GET',null,{cookie:patient})).status,200);instant=new Date('2026-01-01T08:00:00.000Z');assert.equal((await request(handler,'/api/state','GET',null,{cookie:patient})).status,401);});
 
 test('hosted errors do not reveal database connection details',async()=>{const db=mockDb();db.getSession=async()=>{throw new Error('postgres://demo-secret@db.example/private');};const handler=createHostedHandler({db,fixture,env});const res=await request(handler,'/api/state','GET',null,{cookie:'mb_session=synthetic'});assert.equal(res.status,500);const message=(await res.json()).error;assert.match(message,/Hosted service error/);assert.equal(message.includes('demo-secret'),false);});

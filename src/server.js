@@ -17,7 +17,7 @@ const demoAuth=makeDemoAccounts();
 const roles=ROLES;
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml'};
-function session(req){const token=(req.headers.cookie||'').match(/(?:^|; )mb_session=([^;]+)/)?.[1],value=sessions.get(token);if(!value)return null;if(value.expires<Date.now()){sessions.delete(token);return null;}return value.actor;}
+function session(req){const token=(req.headers.cookie||'').match(/(?:^|; )mb_session=([^;]+)/)?.[1],value=sessions.get(token);if(!value)return null;if(value.expires<=Date.now()){sessions.delete(token);return null;}return value.actor;}
 function setSession(res,token){const secure=(process.env.NODE_ENV==='production'||res.socket.encrypted)?' Secure':'';res.setHeader('Set-Cookie',`mb_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${secure}`);}
 function send(res,status,body,headers={}){res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers});res.end(JSON.stringify(body));}
 async function body(req,limit=60_000){let chunks=[],size=0;for await(const chunk of req){size+=chunk.length;if(size>limit)throw Object.assign(new Error('Request exceeds the 60 KB demo limit.'),{status:413});chunks.push(chunk);}try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw Object.assign(new Error('Invalid JSON request.'),{status:400});}}
@@ -48,6 +48,9 @@ const server=http.createServer(async(req,res)=>{
    const text=String(b.text||'');let documentType='text',bytes=Buffer.byteLength(text),sourceDigest;if(b.pdfBase64){const data=Buffer.from(String(b.pdfBase64),'base64');if(!String(b.fileName||'').toLowerCase().endsWith('.pdf')||data.length<5||data.length>5_000_000||data.subarray(0,5).toString()!=='%PDF-')throw Object.assign(new Error('Upload a valid PDF up to 5 MB.'),{status:400});documentType='pdf';bytes=data.length;sourceDigest=digest(data);}else if(!text.trim()||bytes>40000)throw Object.assign(new Error('Upload a non-empty text discharge summary up to 40 KB.'),{status:400});else sourceDigest=digest(text);
    const record={id:randomUUID(),patientId:'synthetic-patient-001',label:'Synthetic patient · MB-2048',documentType,sourceDigest,createdAt:new Date().toISOString(),patientConsent:true,caregiverConsent:b.caregiverConsent===true,extraction:null,correctedInstructions:null,doctorApproved:false};
    store.data.records.unshift(record);store.audit('document.received',{recordId:record.id,bytes,documentType,storedDocument:false});await store.save();return send(res,201,{recordId:record.id,notice:'Document processed transiently; source text is not retained.'});
+  }
+  if(req.method==='POST'&&url.pathname==='/api/caregiver-consent'){
+   requireRole(actor,'patient');const b=await body(req);if(typeof b.consent!=='boolean')throw Object.assign(new Error('Choose whether caregiver access is allowed.'),{status:400});const rec=recordFor(b.recordId);if(b.consent&&!rec.patientConsent)throw Object.assign(new Error('Patient document consent is required before granting caregiver access.'),{status:403});rec.caregiverConsent=b.consent;store.audit('patient.caregiver_consent_changed',{recordId:rec.id,granted:b.consent});await store.save();return send(res,200,{ok:true,caregiverConsent:rec.caregiverConsent});
   }
   if(req.method==='POST'&&url.pathname==='/api/extract'){
    requireRole(actor,'patient');const b=await body(req,7_000_000);const rec=recordFor(b.recordId);if(!rec.patientConsent)throw Object.assign(new Error('Consent is required.'),{status:403});
