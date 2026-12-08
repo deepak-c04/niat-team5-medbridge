@@ -1,4 +1,9 @@
 node_modules/
+fastapi-react/node_modules/
+fastapi-react/dist/
+fastapi-react/.venv/
+fastapi-react/__pycache__/
+__pycache__/
 .env
 .env.*
 data/*

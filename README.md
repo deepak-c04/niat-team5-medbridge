@@ -38,6 +38,25 @@ npm start
 
 Open <http://127.0.0.1:4173>. Use the role-specific one-time password printed in the server terminal. Usernames are `meera`, `dr-lee`, `admin`, `caregiver`, `pharmacy`, and `lab` (with a distinct password for each). The local database is created at `data/medbridge.sqlite`; set `MEDBRIDGE_DATA_FILE` to change it.
 
+### FastAPI + React local mode
+
+An alternate local interface is available in [`fastapi-react/`](fastapi-react/). It uses a React/Vite responsive UI served by FastAPI. FastAPI is the same-origin API gateway and local static server; it starts the existing guarded Node workflow API on loopback, so authentication, SQLite persistence, consent checks, clinician verification, patient approval, and agent tools keep one implementation. This is a hybrid local setup, not a port of the workflow engine to Python. The FastAPI process must not be exposed directly to the public internet.
+
+Build the React UI, then start FastAPI from the repository root:
+
+```sh
+cd fastapi-react
+npm ci
+npm run build
+cd ..
+python3 -m venv fastapi-react/.venv
+source fastapi-react/.venv/bin/activate
+pip install -r fastapi-react/requirements.txt
+uvicorn app:app --app-dir fastapi-react --host 127.0.0.1 --port 8000
+```
+
+Open <http://127.0.0.1:8000>. The FastAPI process starts the Node workflow service on `127.0.0.1:4174` and prints the synthetic one-time login credentials to its terminal. For frontend development, run `npm run dev` from `fastapi-react/` in a second terminal and open <http://127.0.0.1:5173>; Vite proxies same-origin `/api` requests to FastAPI. If `MEDBRIDGE_AI_PROVIDER=ollama` is set, the React UI uses the existing loopback-only Ollama extraction path; otherwise it labels and uses the deterministic demo simulation. The React entry currently offers only the included synthetic text fixture and no PDF or arbitrary document upload. No hosted deployment or Python workflow-engine port is claimed.
+
 To use real local AI, start Ollama on this machine and select the installed model. The default endpoint is loopback-only (`127.0.0.1:11434`); the server rejects non-loopback Ollama URLs. This local provider does not need an API key:
 
 ```sh
