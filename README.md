@@ -62,7 +62,7 @@ This branch adds a separate Vercel Functions adapter and Neon Postgres persisten
 - Required server-only variables: `DATABASE_URL` from a Neon Free project and `MEDBRIDGE_DEMO_PASSWORD_HASHES` (JSON object of demo usernames to `scrypt$<base64url salt>$<128-char hex hash>` values). Never set these as client-exposed `NEXT_PUBLIC_*` variables.
 - To create each password hash, run `node scripts/hash-demo-password.js meera` (or one of `dr-lee`, `admin`, `caregiver`, `pharmacy`, `lab`) in an interactive terminal; enter a unique synthetic-demo password at the hidden prompt. Combine the printed one-property JSON objects into the secret variable. Raw passwords are not included in Git.
 - No AI secret or OIDC token is used by the deployed route in this branch: hosted live inference is disabled. The included hosted demo accepts only the built-in synthetic fixture and labels its deterministic parse as `DEMO SIMULATION`.
-- No database project, Vercel project, hosted environment variables, or deployment was created by this branch. A Vercel Hobby account and a Neon Free project must be selected/configured by the project owner before deployment. Do not connect the unrelated existing Vercel project.
+- No database project, Vercel project, hosted environment variables, or deployment was created. The connected Vercel account is on Hobby, but its import attempt for this GitHub branch returned a repository-access error; the owner must authorize this repository for Vercel Git integration (or authorize Vercel CLI) before project setup. The connected Neon console is signed out; the owner must sign into an existing Neon account, select/create a Neon Free project, and provide its server-only `DATABASE_URL`. Do not connect the unrelated existing Vercel project or select a paid plan.
 
 ### Hosted AI and privacy boundary
 
@@ -126,7 +126,7 @@ SQLite persists structured extraction, consent flags, coordination state, and au
 
 ## Checks
 
-The source and walkthrough revision that passed the full suite is `9298f942c664284b4c90c3967ec5ea21bd897fa7`.
+The current security-reviewed source revision is `fdd2957e876a778331365cae720ac0452e7823ca`; `npm test` passes 32/32 at this revision. The walkthrough was captured earlier at `9298f942c664284b4c90c3967ec5ea21bd897fa7` and remains synthetic/local-only.
 
 Run `npm ci`, `npm test`, and `npm run build` from this directory. Tests cover local auth/approval gates, synthetic provenance and adversarial contradictions, source-digest matching, stale-approval invalidation, hosted no-network inference disablement, role/consent workflow, quota/error behavior, Neon migration initialization and rollback, revision conflicts, source non-retention, and escalation idempotency. The manifest check does not claim a hosted deployment. A separate local Ollama inference smoke with synthetic data is documented above.
 
