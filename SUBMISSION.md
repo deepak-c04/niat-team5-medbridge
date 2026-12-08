@@ -20,6 +20,8 @@ The prototype does not diagnose, prescribe, change treatment, issue clinical ins
 
 Authentication verifies server-side password hashes and uses opaque server sessions and role-based access. Caregiver access requires patient consent. Upload content is processed transiently and not retained; audit records omit source text. The local demo is not production identity management or a healthcare compliance claim.
 
+The demo has one explicit fictional care-team assignment: patient `meera` (Meera, MB-2048) is assigned to doctor `dr-lee`. The doctor state shows the assigned-patient count and is filtered/enforced to that assignment; Meera sees only her fixed synthetic patient record. There is no general patient roster, multi-clinic assignment, or real clinician relationship. The **✓ Recovery plan** sidebar control jumps to the recovery checklist.
+
 ## Validation
 
 Run from this directory:
@@ -60,7 +62,7 @@ Checks below were run locally against synthetic-only records. PASS means an auto
 
 | Severity | Area | Result | Evidence / boundary |
 |---|---|---|---|
-| Critical | Six role dashboards, authentication, and data isolation | PASS | Playwright opened the same `/` route as patient, doctor, hospital admin, caregiver, pharmacy, and diagnostic lab; role headings and filtered state were checked. Refresh preserved each session; logout returned state API 401. Cross-role writes and completion by pharmacy/lab are rejected. Admin sees redacted metadata. |
+| Critical | Six role dashboards, authentication, and data isolation | PASS | Playwright opened the same `/` route as patient, doctor, hospital admin, caregiver, pharmacy, and diagnostic lab; role headings and filtered state were checked. The explicit assignment is Meera (`meera`) → Dr. Lee (`dr-lee`); doctor state reports one assigned synthetic patient and cannot read or verify an unassigned case. Refresh preserved each session; logout returned state API 401. Cross-role writes and completion by pharmacy/lab are rejected. Admin sees redacted metadata. |
 | Critical | Patient correction → doctor verification → patient approval | PASS | Patient edits create clinician review; unresolved flags block verification/coordination; doctor cannot coordinate; patient must separately approve. After resolution, the warning clears while historical flags remain in audit; edits invalidate stale approval. |
 | High | Consent and caregiver access | PASS | Patient document consent precedes upload; caregiver consent is separate and remains revocable after doctor approval/coordination. Browser QA confirmed revocation removes caregiver-visible record and tasks after refresh. Caregiver is read-only and has no recovery report endpoint. |
 | High | Persistence and source privacy | PASS | SQLite migration/transaction/reopen checks pass; source text is transient, absent from stored state and audit. FastAPI smoke used a fresh temporary database. |
@@ -72,7 +74,7 @@ Checks below were run locally against synthetic-only records. PASS means an auto
 | Not implemented | Arbitrary PDF upload in React mode | NOT AVAILABLE | React accepts only its bundled synthetic text fixture. The Node API has an optional Docling PDF path, but Docling is unconfigured and is not in the React walkthrough. |
 | Not implemented | Production healthcare service | LIMITED DEMO ONLY | A public synthetic-only Vercel demo and temporary Neon database are live. No production identity system, healthcare compliance validation, durable owner-managed database, or clinical service is provided. Hosted NVIDIA inference failed closed in the smoke. |
 
-Commands and current results: `npm test` **34/34**, FastAPI gateway tests **5/5**, `npm run qa:roles` PASS for all six roles plus revocation and partner escalation, root `npm run build` PASS, React/Vite build PASS, JavaScript syntax checks PASS, Python compile PASS, `git diff --check` PASS. The role QA uses one route, persists login across refresh, confirms logout/401, verifies patient→doctor→patient gates, caregiver revoke filtering, pharmacy/lab issue reporting and denied completion. Credentials are read in memory only; calls stay on loopback with deterministic simulation and temporary SQLite.
+Commands and current results: `npm test` **36/36**, FastAPI gateway tests **5/5**, `npm run qa:roles` PASS for all six roles plus revocation and partner escalation, root `npm run build` PASS, React/Vite build PASS, JavaScript syntax checks PASS, Python compile PASS, `git diff --check` PASS. The role QA uses one route, persists login across refresh, confirms logout/401, verifies patient→doctor→patient gates, caregiver revoke filtering, pharmacy/lab issue reporting and denied completion. Credentials are read in memory only; calls stay on loopback with deterministic simulation and temporary SQLite.
 
 ## Judge pack
 

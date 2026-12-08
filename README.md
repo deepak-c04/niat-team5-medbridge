@@ -12,6 +12,7 @@ Patients leave hospital with medicines, appointments, tests, and recovery instru
 ## What works in this MVP
 
 - Separate synthetic demo identities for patient, doctor, hospital administrator, caregiver, pharmacy, and diagnostic lab.
+- The demo explicitly pairs the only patient identity, Meera (`meera`, MB-2048), with Dr. Lee (`dr-lee`). The doctor sees **1 assigned synthetic patient**; patient and doctor API views are restricted to that pairing. This is a fixed demo relationship, not a clinic roster or real assignment workflow.
 - Server-side password verification using scrypt hashes, opaque in-memory sessions, and HttpOnly/SameSite cookies. Production mode adds the Secure cookie flag. Demo users are created at server startup; separate ephemeral passwords and usernames are printed to the local server terminal at startup.
 - Patient consent before upload, with a separate caregiver-consent choice. Caregiver views are filtered to explicitly consented cases. Partner roles see only medication or ordered diagnostic tasks.
 - Plain-text (`.txt`) upload (40 KB max) and PDF (`.pdf`) upload (5 MB max), or a clearly identified synthetic sample. PDF conversion uses the optional configured Docling Serve endpoint and fails clearly if it is unavailable. Source text is processed in the request and not persisted. Upload and audit tests check for a unique source-text marker in SQLite.
@@ -100,6 +101,8 @@ The app is synthetic-only and does not book or contact pharmacies, labs, clinics
 
 ## Demo flow
 
+The left-sidebar **✓ Recovery plan** button scrolls to the recovery checklist; **✳ Agent activity** opens the latest trace, and **▤ Care report** opens the report. The patient and doctor views share the same page layout but show separate role-scoped content. In this MVP, `meera` and `dr-lee` are the one explicit fictional patient-doctor pairing; there is no general patient roster or real clinician assignment.
+
 The primary [3:29 React + FastAPI browser walkthrough](demo-walkthrough-fastapi-react.mp4) shows the current UI using the bundled fictional text, clearly labeled deterministic simulation, patient correction, doctor verification, separate patient approval, local coordination tools/tasks/trace/report, and consent-limited caregiver view. It is H.264, 1440×900 at 25 fps, 2,411,308 bytes, and fully decodes. The [4:06 local Ollama alternate](demo-walkthrough.mp4) separately demonstrates synthetic live local AI, field provenance, and **UNVERIFIED** status; it is not evidence of hosted inference. The older desktop capture remains [historical footage](demo-walkthrough-historical.mp4).
 
 ### Video narration script (about 4 minutes)
@@ -186,7 +189,7 @@ The orchestration currently runs locally in a bounded sequence rather than deleg
 | Role | Demo permissions |
 |---|---|
 | Patient | Upload synthetic text, correct extraction, consent to caregiver access, approve coordination, update checklist |
-| Doctor | Review patient-corrected extraction and verify it; view coordination record |
+| Doctor | Review patient-corrected extraction and verify it for the assigned synthetic patient (Meera only in this demo); view that patient’s coordination record |
 | Hospital administrator | Oversight and audit view; no task mutation |
 | Caregiver | Read consented case and checklist only |
 | Pharmacy | Medication task view; can report a logistics problem |
@@ -196,7 +199,7 @@ SQLite persists structured extraction, consent flags, coordination state, and au
 
 ## Checks
 
-The prior security-reviewed source revision `fdd2957e876a778331365cae720ac0452e7823ca` passed 32/32 tests. The current hosted-AI adapter changes are verified separately in the submission evidence; hosted inference remains untested against a live provider. The walkthrough was captured at `9298f942c664284b4c90c3967ec5ea21bd897fa7` and remains synthetic/local-only.
+The current source passes 36/36 Node tests, including fixed patient/doctor access scope and legacy assignment compatibility. Hosted inference remains unverified against a live provider. The walkthrough was captured at `9298f942c664284b4c90c3967ec5ea21bd897fa7` and remains synthetic/local-only.
 
 Run `npm ci`, `npm test`, and `npm run build` from this directory. Tests cover local auth/approval gates, synthetic provenance and adversarial contradictions, source-digest matching, stale-approval invalidation, hosted no-network inference adapter behavior, role/consent workflow, quota/error behavior, Neon migration initialization and rollback, revision conflicts, source non-retention, and escalation idempotency. The manifest check does not claim a hosted deployment. A separate local Ollama inference smoke with synthetic data is documented above. Full QA results and unimplemented boundaries are in [SUBMISSION.md](SUBMISSION.md).
 
